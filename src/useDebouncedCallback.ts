@@ -348,12 +348,10 @@ export default function useDebouncedCallback<
   // Store reference to debounced function for cleanup
   debouncedRef.current = debounced;
 
+  const flushOnExitRef = useRef(flushOnExit);
   useEffect(() => {
-    mounted.current = true;
+    flushOnExitRef.current = flushOnExit;
     return () => {
-      if (flushOnExit) {
-        debouncedRef.current.flush();
-      }
       if (visibilityListener.current) {
         globalThis.document?.removeEventListener?.(
           'visibilitychange',
@@ -361,9 +359,18 @@ export default function useDebouncedCallback<
         );
         visibilityListener.current = null;
       }
-      mounted.current = false;
     };
   }, [flushOnExit]);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      if (flushOnExitRef.current) {
+        debouncedRef.current.flush();
+      }
+      mounted.current = false;
+    };
+  }, []);
 
   return debounced;
 }

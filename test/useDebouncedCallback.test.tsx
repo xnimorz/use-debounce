@@ -543,6 +543,25 @@ describe('useDebouncedCallback', () => {
     expect(callback.mock.calls.length).toBe(1);
   });
 
+  it('does not flush a queued callback when flushOnExit is turned off', () => {
+    const callback = jest.fn();
+
+    function Component({ flushOnExit }: { flushOnExit: boolean }) {
+      const debounced = useDebouncedCallback(callback, 500, { flushOnExit });
+      return <button onClick={() => debounced()}>Queue callback</button>;
+    }
+
+    const tree = render(<Component flushOnExit />);
+    fireEvent.click(screen.getByRole('button'));
+    tree.rerender(<Component flushOnExit={false} />);
+
+    expect(callback).not.toHaveBeenCalled();
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
+    expect(callback).toHaveBeenCalledTimes(1);
+  });
+
   it('no action when debounced never called, even after unmount with flushOnExit=true', () => {
     const callback = jest.fn();
 

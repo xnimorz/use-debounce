@@ -1,4 +1,10 @@
-import { render, renderHook, screen, act, fireEvent } from '@testing-library/react';
+import {
+  render,
+  renderHook,
+  screen,
+  act,
+  fireEvent,
+} from '@testing-library/react';
 import { useEffect, useCallback, useRef } from 'react';
 import * as React from 'react';
 import useDebouncedCallback from '../src/useDebouncedCallback';
@@ -40,6 +46,97 @@ describe('useDebouncedCallback', () => {
     act(() => jest.runAllTimers());
     expect(callback).toHaveBeenCalledTimes(1);
   });
+
+  it.each(['flush', 'cancel'] as const)(
+    'respects the new wait after %s in StrictMode',
+    (action) => {
+      const callback = jest.fn((value: string) => value);
+      const { result, rerender } = renderHook(
+        (wait) => useDebouncedCallback(callback, wait),
+        { initialProps: 100, wrapper: React.StrictMode }
+      );
+
+      result.current('first');
+      const flushed = action === 'flush';
+      const expected = flushed ? [['first']] : [];
+      expect(result.current[action]()).toBe(flushed ? 'first' : undefined);
+      expect(result.current.isPending()).toBe(false);
+      expect(callback.mock.calls).toEqual(expected);
+
+      rerender(1000);
+      result.current('second');
+      jest.advanceTimersByTime(100);
+      expect(callback.mock.calls).toEqual(expected);
+      expect(result.current.isPending()).toBe(true);
+      jest.advanceTimersByTime(899);
+      expect(callback.mock.calls).toEqual(expected);
+      jest.advanceTimersByTime(1);
+      expect(callback.mock.calls).toEqual([...expected, ['second']]);
+      expect(result.current.isPending()).toBe(false);
+      expect(jest.getTimerCount()).toBe(0);
+    }
+  );
+
+  it.each(['flush', 'cancel'] as const)(
+    'cancels the pending frame even when wait changes before %s',
+    (action) => {
+      const callback = jest.fn();
+      const { result, rerender } = renderHook((wait?: number) =>
+        useDebouncedCallback(callback, wait)
+      );
+      result.current();
+      rerender(1000);
+      result.current[action]();
+      expect(callback).toHaveBeenCalledTimes(action === 'flush' ? 1 : 0);
+      expect(jest.getTimerCount()).toBe(0);
+    }
+  );
+
+  it('clears the replaced timer when maxWait is reached before timers run', () => {
+    const callback = jest.fn();
+    const { result } = renderHook(() =>
+      useDebouncedCallback(callback, 100, { maxWait: 200 })
+    );
+    result.current('first');
+    jest.setSystemTime(Date.now() + 200);
+    result.current('second');
+    expect(callback.mock.calls).toEqual([['second']]);
+    result.current.flush();
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('releases a fixed-wait timer when flushed repeatedly', () => {
+    const fn = jest.fn();
+    const { result } = renderHook(() => useDebouncedCallback(fn, 100));
+    for (let i = 0; i < 100; ++i) {
+      result.current(i);
+      result.current.flush();
+    }
+    expect(fn).toHaveBeenCalledTimes(100);
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('clears the timer before notifying synchronous renders on flush', () => {
+    const pending: boolean[] = [];
+    let readPending: () => boolean;
+    const { result } = renderHook(() =>
+      useDebouncedCallback(
+        () => 42,
+        100,
+        { leading: true },
+        () => {
+          pending.push(readPending());
+        }
+      )
+    );
+    readPending = result.current.isPending;
+    result.current();
+    pending.length = 0;
+    expect(result.current.flush()).toBe(42);
+    expect(pending).toEqual([false]);
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
   it('will call callback when timeout is called', () => {
     const callback = jest.fn();
 

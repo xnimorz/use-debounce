@@ -165,6 +165,7 @@ export default function useDebouncedCallback<
   const leading = !!options.leading;
   const trailing = 'trailing' in options ? !!options.trailing : true; // `true` by default
   const flushOnExit = !!options.flushOnExit && trailing;
+  const flushOnExitRef = useRef(flushOnExit);
   const maxing = 'maxWait' in options;
   const debounceOnServer =
     'debounceOnServer' in options ? !!options.debounceOnServer : false; // `false` by default
@@ -273,7 +274,10 @@ export default function useDebouncedCallback<
 
       if (flushOnExit && !visibilityListener.current) {
         visibilityListener.current = () => {
-          if (globalThis.document?.visibilityState === 'hidden') {
+          if (
+            flushOnExitRef.current &&
+            globalThis.document?.visibilityState === 'hidden'
+          ) {
             debouncedRef.current.flush();
           }
         };
@@ -347,26 +351,20 @@ export default function useDebouncedCallback<
 
   // Store reference to debounced function for cleanup
   debouncedRef.current = debounced;
-
-  const flushOnExitRef = useRef(flushOnExit);
-  useEffect(() => {
-    flushOnExitRef.current = flushOnExit;
-    return () => {
-      if (visibilityListener.current) {
-        globalThis.document?.removeEventListener?.(
-          'visibilitychange',
-          visibilityListener.current
-        );
-        visibilityListener.current = null;
-      }
-    };
-  }, [flushOnExit]);
+  flushOnExitRef.current = flushOnExit;
 
   useEffect(() => {
     mounted.current = true;
     return () => {
       if (flushOnExitRef.current) {
         debouncedRef.current.flush();
+      }
+      if (visibilityListener.current) {
+        globalThis.document?.removeEventListener?.(
+          'visibilitychange',
+          visibilityListener.current
+        );
+        visibilityListener.current = null;
       }
       mounted.current = false;
     };

@@ -562,6 +562,49 @@ describe('useDebouncedCallback', () => {
     expect(callback).toHaveBeenCalledTimes(1);
   });
 
+  it.each([false, true])(
+    'uses the current flushOnExit value on visibility change and unmount (%s)',
+    (flushOnExit) => {
+      const callback = jest.fn();
+      const { result, rerender, unmount } = renderHook(
+        ({ enabled }) =>
+          useDebouncedCallback(callback, 500, { flushOnExit: enabled }),
+        { initialProps: { enabled: true } }
+      );
+      const visibility = jest
+        .spyOn(document, 'visibilityState', 'get')
+        .mockReturnValue('hidden');
+      try {
+        act(() => {
+          result.current();
+        });
+        rerender({ enabled: false });
+        act(() => {
+          document.dispatchEvent(new Event('visibilitychange'));
+        });
+        expect(callback).not.toHaveBeenCalled();
+        rerender({ enabled: flushOnExit });
+        act(() => {
+          document.dispatchEvent(new Event('visibilitychange'));
+        });
+        expect(callback).toHaveBeenCalledTimes(flushOnExit ? 1 : 0);
+        if (flushOnExit) {
+          act(() => {
+            result.current();
+          });
+        }
+        unmount();
+        expect(callback).toHaveBeenCalledTimes(flushOnExit ? 2 : 0);
+        act(() => {
+          jest.runAllTimers();
+        });
+        expect(callback).toHaveBeenCalledTimes(flushOnExit ? 2 : 0);
+      } finally {
+        visibility.mockRestore();
+      }
+    }
+  );
+
   it('no action when debounced never called, even after unmount with flushOnExit=true', () => {
     const callback = jest.fn();
 

@@ -1,3 +1,8 @@
+## 10.1.2
+
+- Fixed: `flush` now cancels the scheduled timer. Previously the old timer could still fire, so after changing `wait` a later call could be invoked too early. Also, `isPending` is now updated right after `flush` when there is no trailing call to invoke (e.g. with `leading: true`), and timers are cancelled correctly when `wait` changes between `undefined` (`requestAnimationFrame`) and a number. Thanks to [@chaeho95](https://github.com/chaeho95). [PR](https://github.com/xnimorz/use-debounce/pull/232)
+- Fixed: the debounced function now passes its caller's `this` to the callback, thanks to [@feritcemkahraman](https://github.com/feritcemkahraman). [PR](https://github.com/xnimorz/use-debounce/pull/230)
+
 ## 10.1.1
 
 - replace global with globalThis which is defined in all possible environments (browser, node, workers) to address https://github.com/xnimorz/use-debounce/issues/212

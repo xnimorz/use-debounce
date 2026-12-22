@@ -1,4 +1,4 @@
-import { render, screen, act } from '@testing-library/react';
+import { render, renderHook, screen, act } from '@testing-library/react';
 import * as React from 'react';
 import useDebounce from '../src/useDebounce';
 import { describe, it, expect, jest, beforeEach } from '@jest/globals';
@@ -583,5 +583,26 @@ describe('useDebounce', () => {
     expect(screen.getByRole('value')).toHaveTextContent('Hello');
     // @ts-ignore
     expect(screen.getByRole('pending')).toHaveTextContent('false');
+  });
+
+  it('refreshes a rendered pending flag on flush after a leading call', () => {
+    const { result, rerender } = renderHook(
+      (v) => {
+        const [value, controls] = useDebounce(v, 100, { leading: true });
+        return { value, pending: controls.isPending(), controls };
+      },
+      { initialProps: 'a' }
+    );
+    rerender('b');
+    expect(result.current.pending).toBe(true);
+    act(() => {
+      result.current.controls.flush();
+    });
+    expect(result.current.controls.isPending()).toBe(false);
+    expect(result.current.pending).toBe(false);
+    act(() => {
+      jest.advanceTimersByTime(200);
+    });
+    expect(result.current.pending).toBe(false);
   });
 });

@@ -141,6 +141,7 @@ export default function useDebouncedCallback<
   const lastInvokeTime = useRef(0);
   const firstInvokeTime = useRef(0);
   const timerId = useRef(null);
+  const timerIsRAF = useRef(false);
   const lastArgs = useRef<unknown[]>([]);
   const lastThis = useRef<unknown>();
   const result = useRef<ReturnType<T>>();
@@ -191,8 +192,16 @@ export default function useDebouncedCallback<
       return (result.current = funcRef.current.apply(thisArg, args));
     };
 
+    const clearTimer = () => {
+      if (!timerId.current) return;
+      timerIsRAF.current
+        ? cancelAnimationFrame(timerId.current)
+        : clearTimeout(timerId.current);
+    };
+
     const startTimer = (pendingFunc: () => void, wait: number) => {
-      if (useRAF) cancelAnimationFrame(timerId.current);
+      clearTimer();
+      timerIsRAF.current = useRAF;
       timerId.current = useRAF
         ? requestAnimationFrame(pendingFunc)
         : setTimeout(pendingFunc, wait);
@@ -308,11 +317,7 @@ export default function useDebouncedCallback<
 
     func.cancel = () => {
       const hadTimer = timerId.current;
-      if (hadTimer) {
-        useRAF
-          ? cancelAnimationFrame(timerId.current)
-          : clearTimeout(timerId.current);
-      }
+      clearTimer();
       lastInvokeTime.current = 0;
       lastArgs.current =
         lastCallTime.current =
@@ -321,8 +326,8 @@ export default function useDebouncedCallback<
           null;
 
       // Notify React to re-render when cancel is called and there was an active timer
-      if (hadTimer && forceUpdate) {
-        forceUpdate({});
+      if (hadTimer) {
+        notifyManuallyTimerExpired();
       }
     };
 
@@ -331,7 +336,13 @@ export default function useDebouncedCallback<
     };
 
     func.flush = () => {
-      return !timerId.current ? result.current : trailingEdge(Date.now());
+      if (!timerId.current) return result.current;
+      clearTimer();
+      // With no trailing invocation, the cancelled timer cannot refresh isPending.
+      const shouldNotify = !trailing || !lastArgs.current;
+      const flushed = trailingEdge(Date.now());
+      if (shouldNotify) notifyManuallyTimerExpired();
+      return flushed;
     };
 
     return func;

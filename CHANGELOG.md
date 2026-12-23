@@ -1,3 +1,9 @@
+## 10.1.3
+
+- Fixed: with `leading: true`, a rendered `isPending` no longer gets stuck on `true` from the second change onwards. Note that `useDebounce` now re-renders once when the wait ends after each leading call that has no trailing call, previously it happened only after the first one. Thanks to [@inj-src](https://github.com/inj-src). [PR](https://github.com/xnimorz/use-debounce/pull/241)
+- Fixed: turning `flushOnExit` off while a call is pending no longer invokes the callback immediately, thanks to [@ImmortalWhiteIsBack](https://github.com/ImmortalWhiteIsBack). [PR](https://github.com/xnimorz/use-debounce/pull/231)
+- Fixed: 10.1.2 accidentally included an unreleased change that invoked the callback on the trailing edge when both `leading` and `trailing` were `false` (including `{ trailing: false }` on its own). The previous behaviour is restored: the callback is not invoked in this case.
+
 ## 10.1.2
 
 - Fixed: `flush` now cancels the scheduled timer. Previously the old timer could still fire, so after changing `wait` a later call could be invoked too early. Also, `isPending` is now updated right after `flush` when there is no trailing call to invoke (e.g. with `leading: true`), and timers are cancelled correctly when `wait` changes between `undefined` (`requestAnimationFrame`) and a number. Thanks to [@chaeho95](https://github.com/chaeho95). [PR](https://github.com/xnimorz/use-debounce/pull/232)

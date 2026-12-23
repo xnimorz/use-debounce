@@ -539,6 +539,31 @@ describe('useDebounce', () => {
     expect(screen.getByRole('pending')).toHaveTextContent('false');
   });
 
+  it.each([true, false])(
+    'resets a rendered pending flag after every leading call with trailing: %s',
+    (trailing) => {
+      const { result, rerender } = renderHook(
+        (v) => {
+          const [value, { isPending }] = useDebounce(v, 100, {
+            leading: true,
+            trailing,
+          });
+          return { value, pending: isPending() };
+        },
+        { initialProps: 'a' }
+      );
+
+      for (const value of ['b', 'c', 'd']) {
+        rerender(value);
+        expect(result.current).toEqual({ value, pending: true });
+        act(() => {
+          jest.advanceTimersByTime(100);
+        });
+        expect(result.current).toEqual({ value, pending: false });
+      }
+    }
+  );
+
   it('Updates isPending UI when cancel is called', () => {
     function Component({ text }) {
       const [value, { cancel, isPending }] = useDebounce(text, 1000);

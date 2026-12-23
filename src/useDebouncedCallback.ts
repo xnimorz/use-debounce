@@ -139,7 +139,6 @@ export default function useDebouncedCallback<
 ): DebouncedState<T> {
   const lastCallTime = useRef(null);
   const lastInvokeTime = useRef(0);
-  const firstInvokeTime = useRef(0);
   const timerId = useRef(null);
   const timerIsRAF = useRef(false);
   const lastArgs = useRef<unknown[]>([]);
@@ -188,7 +187,6 @@ export default function useDebouncedCallback<
       const thisArg = lastThis.current;
       lastArgs.current = lastThis.current = null;
       lastInvokeTime.current = time;
-      firstInvokeTime.current = firstInvokeTime.current || time;
 
       return (result.current = funcRef.current.apply(thisArg, args));
     };
@@ -235,15 +233,13 @@ export default function useDebouncedCallback<
       }
 
       lastArgs.current = lastThis.current = null;
+      // Without a trailing invocation, nothing else refreshes a rendered isPending.
+      notifyManuallyTimerExpired();
       return result.current;
     };
 
     const timerExpired = () => {
       const time = Date.now();
-
-      if (leading && firstInvokeTime.current === lastInvokeTime.current) {
-        notifyManuallyTimerExpired();
-      }
 
       if (shouldInvoke(time)) {
         return trailingEdge(time);
@@ -342,11 +338,7 @@ export default function useDebouncedCallback<
     func.flush = () => {
       if (!timerId.current) return result.current;
       clearTimer();
-      // With no trailing invocation, the cancelled timer cannot refresh isPending.
-      const shouldNotify = !trailing || !lastArgs.current;
-      const flushed = trailingEdge(Date.now());
-      if (shouldNotify) notifyManuallyTimerExpired();
-      return flushed;
+      return trailingEdge(Date.now());
     };
 
     return func;

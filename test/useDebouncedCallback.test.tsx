@@ -648,6 +648,47 @@ describe('useDebouncedCallback', () => {
     expect(callback.mock.calls.length).toBe(1);
   });
 
+  it('resumes a call whose timer expired while effects were unmounted', () => {
+    const callback = jest.fn();
+    let debounced;
+    let effectRuns = 0;
+
+    // StrictMode unmounts every effect, then runs this child's effect again
+    // before the parent's, so the timer expires while the hook is unmounted.
+    function Child() {
+      useEffect(() => {
+        effectRuns += 1;
+        if (effectRuns === 1) {
+          debounced('first');
+        } else {
+          jest.advanceTimersByTime(500);
+        }
+      }, []);
+      return null;
+    }
+
+    function Component() {
+      debounced = useDebouncedCallback(callback, 500);
+      return <Child />;
+    }
+
+    render(<Component />, { wrapper: React.StrictMode });
+    expect(effectRuns).toBe(2);
+    expect(callback).not.toHaveBeenCalled();
+
+    act(() => {
+      jest.advanceTimersByTime(0);
+    });
+    expect(callback.mock.calls).toEqual([['first']]);
+    expect(debounced.isPending()).toBe(false);
+
+    debounced('second');
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
+    expect(callback.mock.calls).toEqual([['first'], ['second']]);
+  });
+
   it('will call callback on unmount if flushOnExit=true', () => {
     const callback = jest.fn();
 

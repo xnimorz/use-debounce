@@ -146,6 +146,7 @@ export default function useDebouncedCallback<
   const result = useRef<ReturnType<T>>();
   const funcRef = useRef(func);
   const mounted = useRef(true);
+  const resumeTimer = useRef<VoidFunction>();
   const visibilityListener = useRef<VoidFunction>();
   const debouncedRef = useRef<DebouncedState<T>>();
   // Always keep the latest version of debounce callback, with no wait time.
@@ -246,6 +247,8 @@ export default function useDebouncedCallback<
       }
       // https://github.com/xnimorz/use-debounce/issues/97
       if (!mounted.current) {
+        // <Activity> can mount the effects again, so keep the call until then.
+        resumeTimer.current = () => startTimer(timerExpired, 0);
         return;
       }
       // Remaining wait calculation
@@ -361,6 +364,10 @@ export default function useDebouncedCallback<
 
   useEffect(() => {
     mounted.current = true;
+    if (timerId.current && resumeTimer.current) {
+      resumeTimer.current();
+    }
+    resumeTimer.current = null;
     return () => {
       if (flushOnExitRef.current) {
         debouncedRef.current.flush();

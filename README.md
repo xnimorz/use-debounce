@@ -313,6 +313,8 @@ function Component({ text }) {
 
 Both `useDebounce` and `useDebouncedCallback` work with the `leading` and `trailing` options. `leading` param will execute the function once immediately when called. Subsequent calls will be debounced until the timeout expires. `trailing` option controls whenever to call the callback after timeout again.
 
+For a trailing-only `useDebouncedCallback`, use `leading: false` and `trailing: true` (the defaults). With both set to `false` and `maxWait` omitted, the callback is not invoked on either edge. Calls separated by a pause of at least `wait` can belong to separate debounce intervals and therefore produce more than one trailing invocation.
+
 For more information on how leading debounce calls work see: https://lodash.com/docs/#debounce
 
 ```javascript
@@ -347,8 +349,8 @@ You can provide additional options as a third argument to both `useDebounce` and
 | option     | default                       | Description                                                                                                                      | Example                                                                |
 | ---------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | maxWait    | -                             | Describes the maximum time func is allowed to be delayed before it's invoked                                                     | https://github.com/xnimorz/use-debounce#cancel-maxwait-and-memoization |
-| leading    | -                             | This param will execute the function once immediately when called. Subsequent calls will be debounced until the timeout expires. | https://github.com/xnimorz/use-debounce#leading-calls                  |
-| trailing   | true                          | This param executes the function after timeout.                                                                                  | https://github.com/xnimorz/use-debounce#leading-calls                  |
+| leading    | -                             | This param will execute the function once immediately when called. Subsequent calls will be debounced until the timeout expires. | https://github.com/xnimorz/use-debounce#leadingtrailing-calls                  |
+| trailing   | true                          | This param executes the function after timeout.                                                                                  | https://github.com/xnimorz/use-debounce#leadingtrailing-calls                  |
 | equalityFn | (prev, next) => prev === next | [useDebounce ONLY] Comparator function which shows if timeout should be started                                                  |                                                                        |
 
 ## useThrottledCallback
